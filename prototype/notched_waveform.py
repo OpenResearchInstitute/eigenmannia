@@ -210,6 +210,9 @@ def metrics(x, p, M):
     # share of allowed passband bins within 10 dB of the passband mean: catches
     # designs that buy low sidelobes by quietly giving up part of the band
     occupancy = np.mean(P[allowed] >= 0.1 * ref)
+    # mean out-of-band power relative to the passband mean: catches designs that
+    # spread energy outside the swept band (the out-of-band mask is oob_db)
+    oob_mean = 10 * np.log10(P[~inband].mean() / ref)
     return dict(
         notch_mean_db=round(notch_depth, 1),
         notch_worst_db=round(notch_worst, 1),
@@ -219,6 +222,7 @@ def metrics(x, p, M):
         approx_3db_width_m=round(res_m, 2),
         envelope_ripple=float(env.max() - env.min()),
         passband_occupancy=round(float(occupancy), 3),
+        oob_mean_db=round(float(oob_mean), 1),
     )
 
 

@@ -1,6 +1,6 @@
-design,N,time_bandwidth,ap_s,notch_mean_db,notch_worst_db,psl_db,isl_db,mainlobe_null_samples,approx_3db_width_m,envelope_ripple,passband_occupancy,interference_gain_db
-ap_ceiling,128,64,0.07,-21.2,-17.6,-7.1,2.7,2,1.0,3.3306690738754696e-16,0.953,20.4
-ap_ceiling,256,128,0.12,-29.2,-24.0,-10.1,2.8,2,1.0,4.440892098500626e-16,0.953,28.4
-ap_ceiling,512,256,0.13,-34.8,-29.7,-11.4,3.6,2,1.0,4.440892098500626e-16,0.97,34.1
-ap_ceiling,1024,512,0.22,-41.0,-32.7,-12.1,5.0,2,1.0,4.440892098500626e-16,0.981,40.2
-ap_ceiling,2048,1024,0.41,-45.0,-38.2,-12.4,6.8,2,1.0,4.440892098500626e-16,0.992,44.2
+design,N,time_bandwidth,ap_s,notch_mean_db,notch_worst_db,psl_db,isl_db,mainlobe_null_samples,approx_3db_width_m,envelope_ripple,passband_occupancy,oob_mean_db,interference_gain_db
+ap_ceiling,128,64,0.06,-21.2,-17.6,-7.1,2.7,2,1.0,3.3306690738754696e-16,0.953,-24.1,20.4
+ap_ceiling,256,128,0.08,-29.2,-24.0,-10.1,2.8,2,1.0,4.440892098500626e-16,0.953,-26.3,28.4
+ap_ceiling,512,256,0.12,-34.8,-29.7,-11.4,3.6,2,1.0,4.440892098500626e-16,0.97,-28.7,34.1
+ap_ceiling,1024,512,0.22,-41.0,-32.7,-12.1,5.0,2,1.0,4.440892098500626e-16,0.981,-30.8,40.2
+ap_ceiling,2048,1024,0.39,-45.0,-38.2,-12.4,6.8,2,1.0,4.440892098500626e-16,0.992,-31.5,44.2

@@ -8,6 +8,7 @@
     "approx_3db_width_m": 1.0,
     "envelope_ripple": 3.3306690738754696e-16,
     "passband_occupancy": 1.0,
+    "oob_mean_db": -17.1,
     "interference_gain_vs_lfm_db": 0.0
   },
   "jump": {
@@ -19,6 +20,7 @@
     "approx_3db_width_m": 1.0,
     "envelope_ripple": 4.440892098500626e-16,
     "passband_occupancy": 1.0,
+    "oob_mean_db": -17.4,
     "interference_gain_vs_lfm_db": 7.6
   },
   "ap_flat": {
@@ -30,6 +32,7 @@
     "approx_3db_width_m": 1.0,
     "envelope_ripple": 4.440892098500626e-16,
     "passband_occupancy": 1.0,
+    "oob_mean_db": -22.1,
     "interference_gain_vs_lfm_db": 15.8
   },
   "ap_ceiling": {
@@ -41,6 +44,7 @@
     "approx_3db_width_m": 1.0,
     "envelope_ripple": 4.440892098500626e-16,
     "passband_occupancy": 0.953,
+    "oob_mean_db": -26.3,
     "interference_gain_vs_lfm_db": 28.4
   },
   "convex": {
@@ -52,6 +56,7 @@
     "approx_3db_width_m": 2.0,
     "envelope_ripple": 4.440892098500626e-16,
     "passband_occupancy": 0.743,
+    "oob_mean_db": -18.8,
     "interference_gain_vs_lfm_db": 15.2
   },
   "convex_tol": {
@@ -63,13 +68,14 @@
     "approx_3db_width_m": 2.0,
     "envelope_ripple": 3.3306690738754696e-16,
     "passband_occupancy": 0.692,
+    "oob_mean_db": -25.0,
     "interference_gain_vs_lfm_db": 23.1
   },
   "_convex_solver": {
     "status": "optimal",
     "optimal_psl_db": -28.1,
-    "solve_s": 6.6,
-    "ap_s": 0.09
+    "solve_s": 7.4,
+    "ap_s": 0.18
   },
   "_params": {
     "B": 150000000.0,

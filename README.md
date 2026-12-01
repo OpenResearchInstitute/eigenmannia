@@ -62,6 +62,128 @@ the notched link survives 19 dB more interference.
 **What we still have to guess:** frequency-grid oversampling, main-lobe zone width,
 initialization, stopping rule, and how the 19 dB figure was measured.
 
+## Related work
+
+Almost every building block here is already in the literature. We are grateful to
+the authors below and credit them here. This list comes from a first search on
+November 30, 2026, not a full review; corrections and additions are very welcome.
+Four papers have been checked against the paper itself (marked ✓). Entries marked
+† are from general knowledge and have not been checked at all; the rest were
+checked against abstracts or index records only.
+
+### How Eigenmannia relates to it
+
+| Piece of Eigenmannia | Closest prior work |
+| --- | --- |
+| Exact-target projection loop (`ap_flat`, `convex`) | Gerchberg–Saxton error reduction; the CAN algorithm, shown equivalent to Gerchberg–Saxton |
+| Spectral mask with upper and lower bounds (`ap_ceiling`, `convex_tol`) | SHAPE (Rowe, Stoica and Li, 2014) |
+| Notch plus low sidelobes plus constant envelope in one loop | SCAN (He, Stoica and Li, 2010), SARAP (2016), alternating minimization for optimal peak sidelobe (Huang, Chen and Su) |
+| Design a spectrum, then realize it with constant envelope | Phase retrieval for radar waveform optimization (Patton and Rigling, 2012); the method presented by Spencer Markowitz at the RCA Technical Symposium (2026) |
+| Result depends on the starting waveform | Stagnation in phase retrieval (Gerchberg 1986; Fienup and Wackerman† 1986); "traps and tunnels" (local minima) in Gerchberg–Saxton, discussed by Patton and Rigling (2012) |
+| Spectral gaps raise range sidelobes | Sparse-frequency radar waveforms; reconstruction of radar signals with spectral gaps (Hayward, 2013) |
+| Mismatched receive filter (statement of work, Phase 1) | Joint transmit and receive design (Lindenfeld†, 2004); commercial notched-waveform software with mismatched filters |
+
+What we hope to add: an open-source, real-time implementation on field-programmable
+gate array (FPGA) hardware with an over-the-air demonstration; a public
+characterization of how notch position, band occupancy and the starting waveform
+affect constant-envelope designs; and reproducible baselines. If any of that is
+already published, we want to know.
+
+### Phase retrieval and alternating projections
+
+- R. W. Gerchberg and W. O. Saxton, "A practical algorithm for the determination of
+  phase from image and diffraction plane pictures," *Optik*, vol. 35, pp. 237–246,
+  1972. †
+- R. W. Gerchberg, "The lock problem in the Gerchberg–Saxton algorithm for phase
+  retrieval," *Optik*, vol. 74, p. 91, 1986.
+- J. R. Fienup and C. C. Wackerman†, "Phase-retrieval stagnation problems and
+  solutions," *Journal of the Optical Society of America A*, vol. 3, p. 1897, 1986.
+- L. K. Patton and B. D. Rigling, "Phase retrieval for radar waveform optimization,"
+  *IEEE Transactions on Aerospace and Electronic Systems*, vol. 48, no. 4,
+  pp. 3287–3302, Oct. 2012, doi:10.1109/TAES.2012.6324705. ✓ Treats the error
+  reduction algorithm as alternating projections, defines the "PSD synthesis
+  problem" (a constant-modulus waveform whose power spectral density is close to an
+  optimal one, which is our convex-then-realize pipeline), and discusses local
+  minima ("traps") in Gerchberg–Saxton.
+- S. Pinilla, K. V. Mishra, B. M. Sadler and H. Arguello, "Phase retrieval for radar
+  waveform design," arXiv:2201.11384, 2022 (revised 2024). Ambiguity-function
+  version of the problem.
+- Defense Technical Information Center report ADA539196, "Design of unimodular
+  sequences using generalized receivers." Shows the CAN algorithm is equivalent to
+  Gerchberg–Saxton.
+
+### Unimodular sequences with stopbands and low sidelobes
+
+- P. Stoica, H. He and J. Li, "New algorithms for designing unimodular sequences
+  with good correlation properties," *IEEE Transactions on Signal Processing*,
+  vol. 57, no. 4, pp. 1415–1425, April 2009. ✓ The CAN algorithm and its
+  relatives, which can start from a good existing sequence or a random one.
+- H. He, P. Stoica and J. Li, "Waveform design with stopband and correlation
+  constraints for cognitive radar," *2nd International Workshop on Cognitive
+  Information Processing (CIP)*, Elba Island, Italy, June 2010, pp. 344–349. ✓ The
+  SCAN algorithm (and weighted WeSCAN). Our baseline implements its equations
+  (2)–(13); results below.
+- H. He, J. Li and P. Stoica, *Waveform Design for Active Sensing Systems: A
+  Computational Approach*, Cambridge University Press, 2012. Chapter 5,
+  "Stopband constraint case."
+- W. Rowe, P. Stoica and J. Li, "Spectrally constrained waveform design [SP Tips &
+  Tricks]," *IEEE Signal Processing Magazine*, vol. 31, no. 3, pp. 157–162, 2014.
+  ✓ SHAPE: find a sequence whose spectrum magnitude lies between lower and upper
+  bounds, with a fitted scale factor for energy and phase offset. Our mask step is
+  the same idea (our bounds are relative to the passband level, which plays the
+  scale factor's role). The paper points to MATLAB code at www.sal.ufl.edu/shape.
+- J. Song, P. Babu and D. P. Palomar, "Optimization methods for designing sequences
+  with low autocorrelation sidelobes," arXiv:1501.02252 (*IEEE Transactions on
+  Signal Processing*, 2015 †). Majorization-minimization, including a
+  spectrally constrained version.
+- X. Feng, Y. Song, Z. Zhou and Y. Zhao, "Designing unimodular waveform with low
+  range sidelobes and stopband for cognitive radar via relaxed alternating
+  projection," *International Journal of Antennas and Propagation*, vol. 2016,
+  doi:10.1155/2016/6280508. The SARAP method.
+- L. Tang, Y. Zhu and Q. Fu, "Fast algorithm for designing periodic/aperiodic
+  sequences with good correlation and stopband properties," *EURASIP Journal on
+  Advances in Signal Processing*, vol. 2018, article 57.
+- C.-W. Huang, L.-F. Chen and B. Su, "Waveform design for optimal PSL under spectral
+  and unimodular constraints via alternating minimization," arXiv:2210.08564.
+  Reports better peak sidelobe and stopband attenuation than SCAN.
+- H. Brenner, K. Hampel and M. Pollard, "On the geometry of radar waveform design
+  with constraints," arXiv:2610.17290, 2026. Riemannian-manifold optimization for
+  unit-modulus signals with stopbands, compared against SHAPE.
+- "Alternate projections technique for radar waveform design," HAL archive
+  hal-00425900. Sparse-frequency waveforms with band-suppression and range-sidelobe
+  constraints.
+- "Designing single/multiple sparse frequency waveforms with sidelobe constraint,"
+  *IET Radar, Sonar & Navigation*, doi:10.1049/iet-rsn.2009.0255.
+- M. J. Lindenfeld, "Sparse frequency transmit-and-receive waveform design," *IEEE
+  Transactions on Aerospace and Electronic Systems*, vol. 40, no. 3, 2004. †
+
+### Constant-envelope FM and spectral gaps
+
+- S. D. Blunt and colleagues, University of Kansas: polyphase-coded FM (PCFM) and
+  continuous phase modulation of codes into constant-envelope nonlinear FM
+  waveforms. †(exact titles to be added)
+- S. D. Hayward, "Reconstruction of radar waveforms with spectral gaps using an
+  autoregressive model," *Mathematics in Defence*, 2013. Missing spectrum raises
+  range sidelobes after pulse compression.
+
+### Practice, patents and tools
+
+- Technology Service Corporation, "Spectrally compliant waveforms for wideband
+  radar," *Microwave Journal*. Constant-envelope notched waveforms for Army
+  synthetic aperture radar, with mismatched filters for the notch-induced sidelobes.
+- Sandia National Laboratories report SAND2014-15907 (OSTI 1323319) on spectral
+  notching of radar transmissions.
+- U.S. Patent 8,830,120, "Prescribed modulus chirp-like waveforms with multiple
+  frequency notches."
+- U.S. Patent 9,645,227, "Waveform frequency notching."
+- U.S. Patent 8,050,880, "Generation of a constant envelope signal."
+- U.S. Patent 10,393,865, "Phase retrieval algorithm for generation of constant time
+  envelope with prescribed Fourier transform magnitude signal."
+- U.S. Patent 10,746,862, "Short range radar cohabitation." Argues that deep
+  spectral nulling needs a non-monotonic frequency sweep.
+- MathWorks, "Synthesizing gapped LFM waveform with spectral mask requirements,"
+  Radar Toolbox example (since R2024b).
+
 ## Status
 
 Phase 0 (Python reconstruction) complete; Phase 1 started. See
@@ -184,6 +306,48 @@ separated bands produce a strong periodic ripple in the autocorrelation. A notch
 near the band edge (+55 MHz) is the easy case for the convex step, with occupancy
 0.93 to 0.97.
 
+### Baseline: SCAN
+
+`prototype/scan_baseline.py` implements SCAN from equations (2)–(13) of He, Stoica
+and Li (2010), checked against the paper. Two built-in checks pass: λ = 0 behaves as
+CAN (integrated sidelobe level of a random start drops from 0.5 to −12.7 dB), and
+λ = 1 reproduces our ceiling-only loop with an infinitely deep ceiling to within
+3 × 10⁻¹⁴. Our stopband for SCAN is everything outside the allowed passband: the
+protected band and all out-of-band bins. A new metric, **out-of-band mean**, is the
+average out-of-band power relative to the passband mean (our mask allows −30 dB).
+
+N = 512, our default parameters, 2000 passes, stopband grid Ñ = 2N (Ñ = 10N gave
+nearly the same numbers; full table in [results/sweeps/scan_N512.csv](results/sweeps/scan_N512.csv)):
+
+| Design | Notch mean / worst (dB) | Peak sidelobe (dB) | Out-of-band mean (dB) | 3 dB width (m) |
+| --- | --- | --- | --- | --- |
+| SCAN, λ = 0.5, chirp start | −7.3 / −6.1 | −14.2 | **−7.5** | 1.0 |
+| SCAN, λ = 0.9, chirp start | −21.9 / −17.9 | −9.8 | −22.5 | 1.0 |
+| SCAN, λ = 0.97, chirp start | −25.8 / −21.3 | −10.9 | −29.8 | 1.0 |
+| SCAN, λ = 0.97, random start | −23.9 / −16.6 | −12.3 | −26.1 | 2.0 |
+| SCAN, λ = 1 (stopband only) | −25.6 / −21.5 | −11.4 | −31.8 | 1.0 |
+| `ap_ceiling` (ours, out-of-band allowed at −30 dB) | −34.8 / −29.7 | −11.4 | −28.7 | 1.0 |
+
+What it shows:
+
+- **We reproduce the paper's trend:** a larger λ gives a deeper stopband at the cost
+  of correlation sidelobes.
+- **In our setting, SCAN's correlation term cannot lower the sidelobes without
+  leaving the band.** At λ = 0.5 the peak sidelobe improves to −14 dB, but only
+  because out-of-band power rises to −7.5 dB, which is not a legal transmission. Our
+  hypothesis: CAN's term asks for a flat spectrum across the whole sample rate.
+  SCAN's formulation treats that full sample rate as the band (normalized frequency),
+  but our pulse is sampled at twice its bandwidth, so half the grid is out of band and
+  the two terms pull against each other. A version whose flatness target covers only
+  the passband would be closer to our tolerance mask.
+- **All-or-nothing stopbands cost notch depth.** SCAN at λ = 1 is our ceiling-only loop
+  with zero allowed out-of-band power, and it reaches only −25.6 dB. Allowing
+  out-of-band emission at the mask level (−30 dB) instead of zero gives −34.8 dB,
+  about 9 dB deeper.
+- **Starting point:** the paper reports that different random starts give different
+  sequences "with similarly good properties." In our setting random starts were a
+  little worse than a chirp start, in line with our starting-waveform finding.
+
 ### Next questions
 
 1. **Make the convex problem use the band:** add a lower bound on passband power.
@@ -195,6 +359,8 @@ near the band edge (+55 MHz) is the easy case for the convex step, with occupanc
 4. **Realizability:** add a smoothness or integrated-sidelobe term to the convex
    problem, to close the gap between its optimum and what a constant envelope gets.
 5. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
+6. **More baselines:** SHAPE (the authors' MATLAB code exists), a passband-only
+   variant of SCAN, and the alternating-minimization method of Huang, Chen and Su.
 
 ## Running it
 
@@ -207,6 +373,13 @@ Characterization sweeps (about 8 minutes on two cores) and their summary plot:
 
 ```bash
 python prototype/sweep.py && python prototype/plot_sweeps.py   # from the repository root
+```
+
+SCAN baseline (about a minute) and its built-in checks:
+
+```bash
+python prototype/scan_baseline.py --check
+python prototype/scan_baseline.py --N 512
 ```
 
 Other options: `--tol-db` (passband tolerance for `convex_tol`, default 6),
