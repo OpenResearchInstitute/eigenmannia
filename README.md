@@ -64,37 +64,75 @@ initialization, stopping rule, and how the 19 dB figure was measured.
 
 ## Status
 
-Phase 0 (Python reconstruction): first run complete. See
+Phase 0 (Python reconstruction) complete; Phase 1 started. See
 [docs/statement-of-work.md](docs/statement-of-work.md) for the plan.
 
-First results (N = 256 samples, 300 MHz complex sampling, 150 MHz sweep,
-25 MHz protected band at +30 MHz, K = 4; our parameters, not the speaker's):
+### The notch shortfall: found and fixed
 
-| Design | Mean notch (dB) | Peak sidelobe (dB) | 3 dB width (m) | Interference rejection vs. linear FM (dB, our metric) |
-| --- | --- | --- | --- | --- |
-| Linear FM | 0.1 | −13.5 | 1.0 | 0 |
-| Jump over band | −8.1 | −10.8 | 1.0 | 7.6 |
-| Alternating projections, flat target | −16.5 | −9.8 | 1.0 | 15.8 |
-| Convex target + alternating projections | −15.8 | −23.7 | 2.0 | 15.2 |
+The first run reached only about −16 dB of notch, against the speaker's −30 dB, and
+a longer pulse did not help. The cause was the spectral step of our projection loop.
+It forced every frequency bin to an exact magnitude, including a perfectly flat
+passband. A constant-envelope pulse of N samples has only N free phases, so exact
+magnitudes on all 2N bins are unreachable. Alternating projections then spreads its
+miss evenly, in absolute amplitude, across all bins. At N = 512 that miss is about
+0.11 in passband amplitude (about 1 dB of ripple, harmless) and 0.14 in the notch,
+where the target amplitude is only 0.03. The miss fills the notch.
 
-All four are exactly constant envelope. Early observations:
+The spectral step is now a **mask**: each bin's magnitude is clipped into a
+[lower, upper] range, keeping its phase. An exact target is lower = upper; a
+ceiling is lower = 0. Capping only the notch and out-of-band bins, and leaving the
+passband free, moves the miss into the passband (std 3.8 dB of ripple) and cuts the
+notch miss to 0.016. The notch now deepens with pulse length, as it should.
 
-- The jump-over approach gives about 8 dB, matching the figure in the talk.
-- At this short time-bandwidth product (128), neither notched design reaches −30 dB
-  on average, and the notch edges are much shallower than the center.
-- The convex design lowers the near-in peak sidelobe by about 10 dB, at the cost of
-  2 m resolution (K = 4) and a higher far-sidelobe floor. The convex optimum was
-  −28.1 dB, so realization loses about 4 dB.
-- The convex target has sharp spikes at band and notch edges that a constant-envelope
-  waveform cannot follow. A smoothness or integrated-sidelobe term is the next step.
-- Doubling the pulse to N = 512 (time-bandwidth product 256) did **not** deepen the
-  notch: alternating projections stayed near −15 to −16 dB mean. The shortfall
-  against the speaker's −30 dB is therefore not just time-bandwidth product. Our
-  projection loop, masks or notch metric likely differ from his. This is the first
-  thing to resolve.
-- The convex solve took 7 s at N = 256 and 69 s at N = 512 with a general-purpose
-  solver. The realization step took under 0.2 s. This supports the real-time plan:
-  precompute the convex designs and run only the projection step live.
+### Results
+
+Our parameters, not the speaker's: 300 MHz complex sampling, 150 MHz sweep, 25 MHz
+protected band at +30 MHz, 2000 projection passes, notch ceiling −45 dB. All designs
+are exactly constant envelope. "Interference gain" is our metric (see the code), not
+necessarily how the speaker measured his 19 dB.
+
+| Design | N | K | Notch mean / worst (dB) | Peak sidelobe (dB) | 3 dB width (m) | Interference gain vs. linear FM (dB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Linear FM | 512 | – | 0.1 / 0.5 | −13.5 | 1.0 | 0 |
+| Jump over band | 512 | – | −9.7 / −4.7 | −10.6 | 1.0 | 9.1 |
+| `ap_flat`: exact flat target (old loop) | 512 | – | −15.5 / −7.9 | −10.3 | 1.0 | 14.8 |
+| `ap_ceiling`: notch ceiling, free passband | 256 | – | −29.2 / −24.0 | −10.1 | 1.0 | 28.4 |
+| `ap_ceiling` | 512 | – | −34.8 / −29.7 | −11.4 | 1.0 | 34.1 |
+| `convex`: exact convex target (old loop) | 512 | 4 | −15.3 / −5.7 | −24.4 | 2.0 | 14.6 |
+| `convex_tol`: convex shape ±6 dB, warm start | 512 | 4 | −28.3 / −14.2 | −18.7 | 2.0 | 27.5 |
+| `convex` | 512 | 8 | −21.6 / −13.0 | −27.6 | 3.0 | 20.8 |
+| `convex_tol` | 512 | 8 | **−38.0 / −34.9** | **−23.7** | 3.0 | 37.2 |
+
+Full outputs: [results/](results/) (N = 256, K = 4), [results/N512/](results/N512/)
+(K = 4) and [results/N512_K8/](results/N512_K8/) (K = 8).
+
+### What the results say
+
+- **Deep notch at full resolution is solved; low sidelobes at full resolution are not.**
+  `ap_ceiling` meets the −30 dB notch at N = 512 with 1 m resolution, but its
+  lumpy passband leaves peak sidelobes near −11 dB, no better than a plain chirp.
+  It also piles energy against the upper notch edge (about +7 dB).
+- **The passband tolerance is a clean trade-off knob.** Sweeping ±0 to ±∞ dB moves
+  the design smoothly from "low sidelobes, shallow notch" to "deep notch, chirp-like
+  sidelobes." Warm-starting from the exact convex result consistently helps.
+- **The K = 8 result has a catch.** Both goals are met at once, but the convex
+  optimizer achieved that by giving up the 45 to 75 MHz segment above the notch
+  (about −20 dB) and tapering the rest, much like a window. Only about 90 MHz of the
+  150 MHz is really used, hence 3 m resolution. Its convex optimum (−66.7 dB) is
+  also far below what a constant envelope realizes (−27.6 dB exact, −23.7 dB with
+  tolerance), so the realization step is now the bottleneck.
+- **Real-time outlook unchanged.** The convex solve takes 10 to 70 s; each 2000-pass
+  realization takes under 0.2 s in NumPy.
+
+### Next questions
+
+1. Keep the full band in use: add a lower bound on passband power (or on band
+   occupancy) to the convex problem, so it cannot buy sidelobes by dropping spectrum.
+2. Add a realizability term (smoothness or integrated sidelobe) to the convex
+   problem, to close the gap between its optimum and what a constant envelope achieves.
+3. Sweep tolerance, K, N and notch width to draw the trade-off curves for the
+   characterization report.
+4. Measure notch depth against pass count, with warm start, for the real-time budget.
 
 ## Running it
 
@@ -102,6 +140,10 @@ All four are exactly constant envelope. Early observations:
 pip install numpy scipy matplotlib cvxpy
 python prototype/notched_waveform.py --N 256 --K 4 --outdir results
 ```
+
+Other options: `--tol-db` (passband tolerance for `convex_tol`, default 6),
+`--notch-cap-db` (notch ceiling, default −45) and `--iters` (projection passes,
+default 2000).
 
 Writes metrics as JSON to standard output and a spectrum and range-response plot to
 `results/`.

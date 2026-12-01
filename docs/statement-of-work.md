@@ -52,6 +52,9 @@ and offer the results to the speaker and the community.
 
 ### Phase 1: Refine and characterize
 
+- Done (November 30): replaced the exact-magnitude spectral step with a
+  [lower, upper] mask. This resolved the notch shortfall (−35 to −38 dB mean at
+  N = 512). See the README for results and the open trade-off against sidelobes.
 - Add an integrated-sidelobe or smoothness term so the convex target is realizable.
   The first run produced spiky targets at band and notch edges.
 - Sweep time-bandwidth product, notch width and position, and main-lobe zone width

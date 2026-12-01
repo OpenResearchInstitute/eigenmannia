@@ -7,12 +7,27 @@ notching for chirp waveforms"), Radio Club of America Technical Symposium,
 New York, November 21, 2026. Nothing here is the speaker's code; parameters
 he did not state are our assumptions and are marked ASSUMPTION.
 
-Four waveform designs are compared:
-  1. lfm     - plain linear FM chirp (no notch)
-  2. jump    - linear FM that jumps over the protected band (phase-continuous)
-  3. ap_flat - alternating projections toward a flat spectrum with a notch
-  4. convex  - convex power-spectrum design for a chosen autocorrelation,
-               then alternating projections to realize it with constant envelope
+Six waveform designs are compared:
+  1. lfm        - plain linear FM chirp (no notch)
+  2. jump       - linear FM that jumps over the protected band (phase-continuous)
+  3. ap_flat    - alternating projections to an exact flat spectrum with a notch
+  4. ap_ceiling - alternating projections with only a ceiling on the notch and
+                  out-of-band bins; passband magnitudes free
+  5. convex     - convex power-spectrum design for a chosen autocorrelation,
+                  then alternating projections to that exact spectrum
+  6. convex_tol - the convex spectrum as a passband shape with a +/- tol_db
+                  tolerance and a notch ceiling, warm-started from design 5
+
+The spectral step of every alternating-projection design is the same operation:
+clip each bin's magnitude into a [lower, upper] mask, keeping its phase. An exact
+target is lower = upper. A ceiling is lower = 0. This is the same idea as a
+regulatory emission mask, applied inside the design loop.
+
+Why the mask matters: a constant-envelope pulse has only N free phases, so an
+exact target on all M = 2N bins is unreachable. Alternating projections then
+spreads its miss evenly in absolute amplitude over all bins. That miss is about
+1 dB of ripple in the passband but fills a -30 dB notch. Loosening the passband
+moves the miss to where it costs little.
 
 Step 1 (convex): choose g_k >= 0 on an M-point grid (M >= 2N) to minimize the
 peak range sidelobe s subject to
@@ -22,9 +37,9 @@ peak range sidelobe s subject to
     r_m = 0        for N <= |m| <= M/2 (autocorrelation of a length-N sequence)
     g_k <= notch_level   in protected and out-of-band bins
     g_k <= g_cap         (keeps the spectrum flat enough to realize)
-Step 2 (alternating projections): FFT -> impose |X| = sqrt(g) keep phase;
-IFFT -> impose |x| = 1 on the N-sample support, zero elsewhere; repeat; stop
-on the envelope step so the transmitted waveform is exactly constant envelope.
+Step 2 (alternating projections): FFT -> clip |X| into the spectral mask, keep
+phase; IFFT -> impose |x| = 1 on the N-sample support, zero elsewhere; repeat;
+stop on the envelope step so the transmitted waveform is exactly constant envelope.
 """
 
 import argparse
@@ -48,6 +63,9 @@ def default_params():
         K=4,                # main-lobe exclusion half-width in samples (spoiling knob)
         g_cap=3.0,          # max PSD relative to flat in-band level (ASSUMPTION)
         ap_iters=2000,      # alternating-projection iterations (ASSUMPTION)
+        tol_db=6.0,         # passband tolerance for convex_tol, +/- dB (our choice)
+        notch_cap_db=-45.0, # notch ceiling for ap_ceiling and convex_tol (our choice;
+                            # set below the -30 dB goal so the result lands near it)
     )
 
 
@@ -85,20 +103,48 @@ def jump_lfm(p):
     return np.exp(1j * phase)
 
 
-def alternating_projections(g_target, p, x0, iters):
-    """Realize a constant-envelope length-N sequence whose |DFT_M|^2 approximates g_target."""
+def alternating_projections(lower, upper, p, x0, iters):
+    """Realize a constant-envelope length-N sequence whose spectrum lies inside a mask.
+
+    lower, upper: per-bin amplitude bounds on the M-point grid, relative to the
+    root-mean-square amplitude of the allowed passband bins. Only the shape of
+    the mask matters: the envelope step keeps phase only, so overall scale drops out.
+    """
     N = p["N"]
-    M = len(g_target)
-    mag = np.sqrt(np.maximum(g_target, 0) * N)   # Parseval scaling for |x| = 1
+    M = len(lower)
+    _, _, _, allowed = masks(p, M)
     x = np.zeros(M, complex)
     x[:N] = x0
     for _ in range(iters):
         X = np.fft.fft(x)
-        X = mag * np.exp(1j * np.angle(X))
+        ref = np.sqrt(np.mean(np.abs(X[allowed]) ** 2))
+        mag = np.abs(X)
+        X *= np.clip(mag, lower * ref, upper * ref) / np.maximum(mag, 1e-30)
         y = np.fft.ifft(X)
         x = np.zeros(M, complex)
         x[:N] = np.exp(1j * np.angle(y[:N]))     # stop on the envelope step
     return x[:N]
+
+
+def exact_mask(g):
+    """lower = upper = sqrt(g): the spectrum must match g exactly."""
+    a = np.sqrt(np.maximum(g, 0))
+    return a, a
+
+
+def tolerance_mask(p, M, shape, tol_db, notch_cap_db):
+    """Passband amplitude within +/- tol_db of sqrt(shape); notch and out-of-band
+    bins only capped from above. tol_db = inf leaves the passband free."""
+    f, inband, notch, allowed = masks(p, M)
+    a = np.sqrt(np.maximum(shape, 0) / shape[allowed].mean())
+    lower = np.zeros(M)
+    upper = np.full(M, np.inf)
+    if np.isfinite(tol_db):
+        lower[allowed] = a[allowed] * 10 ** (-tol_db / 20)
+        upper[allowed] = a[allowed] * 10 ** (tol_db / 20)
+    upper[notch & inband] = 10 ** (notch_cap_db / 20)
+    upper[~inband] = 10 ** (p["oob_db"] / 20)
+    return lower, upper
 
 
 def flat_notched_target(p, M):
@@ -190,13 +236,19 @@ def run(p, plot=True, outdir="results"):
     M = 2 * p["N"]
     x_lfm = lfm(p)
     x_jump = jump_lfm(p)
-    x_apf = alternating_projections(flat_notched_target(p, M), p, x_lfm, p["ap_iters"])
+    iters = p["ap_iters"]
+    x_apf = alternating_projections(*exact_mask(flat_notched_target(p, M)), p, x_lfm, iters)
+    x_apc = alternating_projections(*tolerance_mask(p, M, np.ones(M), np.inf, p["notch_cap_db"]),
+                                    p, x_lfm, iters)
     g_cvx, s_opt, status, t_solve = convex_target(p, M)
     t0 = time.time()
-    x_cvx = alternating_projections(g_cvx, p, x_lfm, p["ap_iters"])
+    x_cvx = alternating_projections(*exact_mask(g_cvx), p, x_lfm, iters)
     t_ap = time.time() - t0
+    x_cvt = alternating_projections(*tolerance_mask(p, M, g_cvx, p["tol_db"], p["notch_cap_db"]),
+                                    p, x_cvx, iters)   # warm start from the exact-target result
 
-    designs = dict(lfm=x_lfm, jump=x_jump, ap_flat=x_apf, convex=x_cvx)
+    designs = dict(lfm=x_lfm, jump=x_jump, ap_flat=x_apf, ap_ceiling=x_apc,
+                   convex=x_cvx, convex_tol=x_cvt)
     out = {name: metrics(x, p, M) for name, x in designs.items()}
     for name, x in designs.items():
         out[name]["interference_gain_vs_lfm_db"] = interference_gain_db(x, x_lfm, p, M)
@@ -247,9 +299,17 @@ if __name__ == "__main__":
     ap.add_argument("--K", type=int, default=None, help="main-lobe exclusion (spoiling) in samples")
     ap.add_argument("--iters", type=int, default=None)
     ap.add_argument("--N", type=int, default=None, help="samples per pulse")
+    ap.add_argument("--tol-db", type=float, default=None,
+                    help="passband tolerance for convex_tol, +/- dB ('inf' for free)")
+    ap.add_argument("--notch-cap-db", type=float, default=None,
+                    help="notch ceiling for ap_ceiling and convex_tol, dB")
     ap.add_argument("--outdir", default="results")
     a = ap.parse_args()
     p = default_params()
+    if a.tol_db is not None:
+        p["tol_db"] = a.tol_db
+    if a.notch_cap_db is not None:
+        p["notch_cap_db"] = a.notch_cap_db
     if a.N is not None:
         p["N"] = a.N
     if a.K is not None:
