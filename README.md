@@ -67,7 +67,7 @@ initialization, stopping rule, and how the 19 dB figure was measured.
 Almost every building block here is already in the literature. We are grateful to
 the authors below and credit them here. This list comes from a first search on
 November 30, 2026, not a full review; corrections and additions are very welcome.
-Four papers have been checked against the paper itself (marked ✓). Entries marked
+Six papers have been checked against the paper itself (marked ✓). Entries marked
 ‡ were read from the authors' publicly posted PDFs through a summarizing tool, so
 their details still need a direct check. Entries marked † are from general knowledge
 and have not been checked at all; the rest were checked against abstracts or index
@@ -77,22 +77,27 @@ records only.
 
 | Piece of Eigenmannia | Closest prior work |
 | --- | --- |
-| Exact-target projection loop (`ap_flat`, `convex`) | Gerchberg–Saxton error reduction; the CAN algorithm, shown equivalent to Gerchberg–Saxton |
+| Exact-target projection loop (`ap_flat`, `convex`) | Gerchberg–Saxton error reduction; the CAN algorithm, shown equivalent to Gerchberg–Saxton; PRO-FM (Jakabosky, Blunt and Himed, 2016), which is the same loop applied to FM radar waveforms |
 | Spectral mask with upper and lower bounds (`ap_ceiling`, `convex_tol`) | SHAPE (Rowe, Stoica and Li, 2014) |
 | Notch plus low sidelobes plus constant envelope in one loop | SCAN (He, Stoica and Li, 2010), SARAP (2016), alternating minimization for optimal peak sidelobe (Huang, Chen and Su) |
 | Design a spectrum, then realize it with constant envelope | Phase retrieval for radar waveform optimization (Patton and Rigling, 2012); the method presented by Spencer Markowitz at the RCA Technical Symposium (2026) |
-| Convex step: minimum-sidelobe spectrum with notch ceilings | The optimal notched template of Owen, McCormick, Jones and Blunt (2023), posed as a p-norm problem (p = 2 for integrated, p → ∞ for peak sidelobes) |
+| Convex step: minimum-sidelobe spectrum with notch ceilings | The least-squares optimal null-constrained spectrum of Owen, McCormick, Jones and Blunt (2023): the same problem with an integrated-sidelobe (2-norm) objective where we use peak sidelobe, and the same "beamspoiling" of the main-lobe zone as our K |
+| Convex designs leave part of the band unused (our finding 3) | Owen et al. (2023), Fig. 1: at low beamspoiling the smaller supplementary band is "hardly occupied" |
 | Sidelobe-aware constant-envelope realization with stopbands (our next step) | Constrained peak-sidelobe optimization of FM waveforms with a stopband-energy constraint (Owen, Felton, Asuzu, Amendolare and Blunt, 2025); gradient-based PCFM optimization (Mohr et al., 2021) |
-| Notch cost and center notches | A "fundamental dynamic range limitation for notched power spectra" (Owen et al., 2023) |
+| Notch cost and center notches (our finding 7) | A "fundamental dynamic range limitation for notched power spectra" (Owen et al., 2023); notching near band center degrading the achievable sidelobe level (Ravenscroft, Blunt, Allen, Martone and Sherbondy, 2017, confirmed by Owen et al., 2023) |
+| Real-time notched waveforms on an FPGA | Zero-order reconstruction of waveforms (ZOROW) enabling real-time sense-and-notch radar on an FPGA platform (Mohr, Owen, Blunt and Allen, 2020; Owen et al., 2022) |
 | Result depends on the starting waveform | Stagnation in phase retrieval (Gerchberg 1986; Fienup and Wackerman† 1986); "traps and tunnels" (local minima) in Gerchberg–Saxton, discussed by Patton and Rigling (2012) |
 | Spectral gaps raise range sidelobes | Sparse-frequency radar waveforms; reconstruction of radar signals with spectral gaps (Hayward, 2013) |
 | Mismatched receive filter (statement of work, Phase 1) | Joint transmit and receive design (Lindenfeld†, 2004); commercial notched-waveform software with mismatched filters |
 
-What we hope to add: an open-source, real-time implementation on field-programmable
-gate array (FPGA) hardware with an over-the-air demonstration; a public
-characterization of how notch position, band occupancy and the starting waveform
-affect constant-envelope designs; and reproducible baselines. If any of that is
-already published, we want to know.
+What we hope to add, now that the search has narrowed it: an **open-source**
+reference design on widely available hardware (ZCU102 and ADRV9009) with an
+over-the-air demonstration in an amateur band; open, reproducible implementations
+of SCAN, SHAPE and these methods side by side in the 2× oversampled setting; and a
+public characterization of how the starting waveform and the realization step
+affect the result. Real-time notched waveforms on an FPGA, the convex optimal
+template, and the costs of band-center notches and of unused band are already
+published by the University of Kansas group and others, and we credit them here.
 
 ### Phase retrieval and alternating projections
 
@@ -168,13 +173,32 @@ This group works on almost exactly our regime: constant-envelope, oversampled FM
 waveforms with spectral notches, demonstrated in loopback and open air.
 
 - J. W. Owen, P. M. McCormick, C. C. Jones and S. D. Blunt, "On the optimality of
-  spectrally notched radar waveform & filter designs," *IEEE Radar Conference*, San
-  Antonio, TX, May 2023. The abstract says the existence of a least-squares global
-  optimum indicates a fundamental dynamic range limitation for notched power
-  spectra, short of receive compensation or range resolution spoiling. As described
-  in the SWiFTE paper below, its optimal template is a convex problem: minimize
-  ‖e − Aᴴd‖ₚ subject to notch ceilings and d ≥ 0, with p = 2 for integrated and
-  p → ∞ for peak sidelobes. That is essentially our convex step.
+  spectrally notched radar waveform & filter designs," *IEEE Radar Conference*
+  (RadarConf23), San Antonio, TX, May 2023, doi:10.1109/RADARCONF2351548.2023.10149601.
+  ✓ Finds the least-squares (integrated-sidelobe) optimal power spectrum subject to
+  notch ceilings, a convex problem with a unique global optimum, and uses it as a
+  bound: "a fundamental dynamic range limitation for notched power spectra." Main-lobe
+  widening is done by zeroing autocorrelation rows ("beamspoiling"), the same role as
+  our K. Reports that the smaller band beside a notch is hardly occupied at low
+  beamspoiling, and confirms that notching near band center degrades the achievable
+  sidelobe level. Realizes the template with PRO-FM plus ZOROW, then applies a
+  least-squares mismatched filter, which closes much of the remaining gap with modest
+  mismatch loss. Also finds that simple tapering of notch edges is near-optimal and
+  cheap enough for real time.
+- B. Ravenscroft, S. D. Blunt, C. Allen, A. Martone and K. Sherbondy, "Analysis of
+  spectral notching in FM noise radar using measured interference," *IET
+  International Conference on Radar Systems*, Belfast, UK, October 2017. Earlier
+  finding that notches near band center degrade the achievable sidelobe level.
+- J. Jakabosky, B. Ravenscroft, S. Blunt and A. Martone, "Gapped spectrum shaping
+  for tandem-hopped radar/communications & cognitive sensing," *IEEE Radar
+  Conference*, Philadelphia, PA, May 2016. Tapered notch edges.
+- B. Ravenscroft, J. Owen, S. Blunt, A. Martone and K. Sherbondy, "Optimal
+  mismatched filtering to address clutter spread from intra-CPI variation of
+  spectral notches," *IEEE Radar Conference*, Boston, MA, April 2019.
+- C. A. Mohr, J. W. Owen, S. D. Blunt and C. T. Allen, "Zero-order reconstruction
+  optimization of waveforms (ZOROW) for modest DAC rates," *IEEE International Radar
+  Conference*, Washington, DC, May 2020. Basis of the real-time FPGA sense-and-notch
+  demonstrations.
 - J. W. Owen, C. C. Jones, P. M. McCormick, D. G. Felton, M. B. Heintzelman,
   J. E. Quirk and S. D. Blunt, "Analysis of spectrally efficient random FM radar
   waveforms" (SWiFTE), posted at ittc.ku.edu/~sdblunt/papers/IntRC24_SWIFTE.pdf. ‡
@@ -193,7 +217,11 @@ waveforms with spectral notches, demonstrated in loopback and open air.
   frequency band, the same 2× oversampled setting we use.
 - C. A. Mohr, P. M. McCormick, C. A. Topliff, S. D. Blunt and J. M. Baden,
   "Gradient-based optimization of PCFM radar waveforms," *IEEE Transactions on
-  Aerospace and Electronic Systems*, vol. 57, no. 2, pp. 935–956, April 2021.
+  Aerospace and Electronic Systems*, vol. 57, no. 2, pp. 935–956, April 2021,
+  doi:10.1109/TAES.2020.3037403. ✓ Gradient descent on a generalized integrated
+  sidelobe level (GISL, a p-norm of the sidelobes; p = 2 is ISL, large p approaches
+  peak sidelobe) for polyphase-coded FM waveforms, with an explicit oversampling
+  factor relative to the 3 dB bandwidth. The gradient's derivation is in an appendix.
 - S. D. Blunt, M. Cook, J. Jakabosky et al., "Polyphase-coded FM (PCFM) radar
   waveforms, part I: implementation," *IEEE Transactions on Aerospace and
   Electronic Systems* (accepted version posted at ittc.ku.edu/~sdblunt/papers).
@@ -348,7 +376,8 @@ sidelobes are not monotonic, and at K = 2 some intermediate tolerances are worse
 a plain chirp (−6.8 dB at ±10 dB). At every K the best convex result is at ±∞, with
 no passband constraint at all, which agrees with finding 1.
 
-**3. The convex designs never use the full band.** Occupancy is 0.63 to 0.76 for
+**3. The convex designs never use the full band** (also reported by Owen et al.,
+2023). Occupancy is 0.63 to 0.76 for
 every K at the default notch, including K = 2 and including the exact convex
 target. The K = 8 catch is general: nothing in the convex problem rewards using
 bandwidth, because the main-lobe zone is excluded from the objective. Ceiling-only
@@ -370,7 +399,8 @@ it has −24 dB notch and −20 dB sidelobes after 10 passes. Rough estimate, no
 measured: if one pass (a 1024-point FFT and inverse FFT) takes about 10 µs in FPGA
 fabric, 200 passes take about 2 ms.
 
-**7. A notch at band center breaks the convex designs.** At 0 MHz the exact convex
+**7. A notch at band center breaks the convex designs** (consistent with
+Ravenscroft et al., 2017, and Owen et al., 2023). At 0 MHz the exact convex
 design's peak sidelobe is −5.9 dB with a 25 MHz notch and −5.1 dB with 40 MHz,
 worse than a plain chirp. Ceiling-only still gives −10.3 and −7.9 dB. Our
 hypothesis, not tested: a center notch splits the band into two halves, and two
@@ -505,15 +535,19 @@ settings as our designs. N = 512, 2000 iterations; full table in
    the same thing: the realization keeps whatever the mask enforces and lets the rest
    drift. A literature search (November 30) found that this is published for our
    exact setting: Owen et al. (2025) minimize a p-norm of the sidelobes directly over
-   the phase, with a stopband-energy constraint, in a 2× oversampled band. Plan:
-   implement that approach as the realization step, start it from our convex and
-   SHAPE designs, and keep the FFT-only projection loop as the fast real-time option.
-   Our convex step matches the optimal notched template of Owen et al. (2023), which
-   should be credited and compared directly.
-3. **Longer pulses for full-band designs:** rerun the floor designs at N = 1024 to see
+   the phase, with a stopband-energy constraint, in a 2× oversampled band; Mohr et al.
+   (2021) give the gradient of that sidelobe cost. Plan: implement it as the
+   realization step, start it from our convex and SHAPE designs, and keep the
+   FFT-only projection loop as the fast real-time option. Also run the
+   integrated-sidelobe version of our convex step to reproduce Owen et al. (2023)
+   directly.
+3. **Least-squares mismatched receive filter** (already in the statement of work).
+   Owen et al. (2023) show it closes much of the gap to the sidelobe bound.
+4. **Tapered notch edges** as a cheap, near-optimal alternative for real time.
+5. **Longer pulses for full-band designs:** rerun the floor designs at N = 1024 to see
    how much notch depth comes back.
-4. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
-5. **More baselines:** a passband-only variant of SCAN, and the alternating-minimization
+6. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
+7. **More baselines:** a passband-only variant of SCAN, and the alternating-minimization
    method of Huang, Chen and Su.
 
 ## Running it
