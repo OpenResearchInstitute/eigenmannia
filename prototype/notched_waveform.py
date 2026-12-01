@@ -66,6 +66,10 @@ def default_params():
         tol_db=6.0,         # passband tolerance for convex_tol, +/- dB (our choice)
         notch_cap_db=-45.0, # notch ceiling for ap_ceiling and convex_tol (our choice;
                             # set below the -30 dB goal so the result lands near it)
+        passband_floor_db=None,  # convex step: minimum passband power, dB relative to
+                                 # the flat level; None = no floor (original problem)
+        mainlobe_mask=False,     # convex step: also bound lags inside the K zone by a
+                                 # reference main lobe (Hann-tapered band) plus s
     )
 
 
@@ -155,6 +159,23 @@ def flat_notched_target(p, M):
     return g * M / g.sum()
 
 
+def reference_mainlobe(p, M):
+    """|autocorrelation| of a Hann-tapered band whose main-lobe null falls at lag K.
+
+    A Hann taper over bandwidth B_ref has its first null at lag 2 * fs / B_ref, so
+    B_ref = 2 * fs / K (150 MHz for K = 4 at our 300 MHz sampling). Used as an upper
+    envelope for the lags inside the main-lobe zone: the main lobe may be as wide as
+    the K setting allows, but may not grow a shoulder above this shape.
+    """
+    f = freq_grid(M, p["fs"])
+    b_ref = min(2 * p["fs"] / p["K"], p["B"])
+    band = np.abs(f) <= b_ref / 2
+    w = np.zeros(M)
+    w[band] = np.hanning(band.sum() + 2)[1:-1][np.argsort(np.argsort(f[band]))]
+    r = np.abs(np.fft.ifft(w))
+    return r / r[0]
+
+
 def convex_target(p, M, solver="CLARABEL", verbose=False):
     N, K = p["N"], p["K"]
     f, inband, notch, allowed = masks(p, M)
@@ -180,6 +201,15 @@ def convex_target(p, M, solver="CLARABEL", verbose=False):
         g[~inband] <= oob_lvl,
         g <= p["g_cap"] * flat,
     ]
+    if p.get("passband_floor_db") is not None:
+        # every allowed bin must carry at least this much power, so the design cannot
+        # lower its sidelobes by quietly giving up part of the band
+        cons.append(g[allowed] >= 10 ** (p["passband_floor_db"] / 10) * flat)
+    if p.get("mainlobe_mask") and K > 1:
+        # without this, lags 1..K-1 are unconstrained and a shoulder can hide there
+        ref = reference_mainlobe(p, M)
+        inner = np.arange(1, K)
+        cons.append(cp.norm(cp.vstack([rr[inner], ri[inner]]), 2, axis=0) <= ref[inner] + s)
     prob = cp.Problem(cp.Minimize(s), cons)
     t0 = time.time()
     prob.solve(solver=solver, verbose=verbose)

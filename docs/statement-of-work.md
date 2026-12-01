@@ -59,6 +59,11 @@ and offer the results to the speaker and the community.
   and position, pulse length, notch ceiling, and convergence. Key findings: the
   starting waveform sets the sidelobes, and the convex designs leave 25 to 35
   percent of the passband unused. See the README.
+- Baselines and fixes (November 30): SCAN implemented from the paper; independent
+  Python port of SHAPE; passband floor and main-lobe mask added to the convex step.
+  Best balanced result so far: about −30 dB mean notch, −21 dB peak sidelobe, full
+  band use (SHAPE with a ±6 dB passband, started from the convex design). A notch at
+  band center costs about 8 dB of peak sidelobe in the spectrum itself.
 - Add an integrated-sidelobe or smoothness term so the convex target is realizable.
   The first run produced spiky targets at band and notch edges.
 - Sweep time-bandwidth product, notch width and position, and main-lobe zone width

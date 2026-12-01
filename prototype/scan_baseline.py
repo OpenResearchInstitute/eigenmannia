@@ -119,7 +119,7 @@ def sweep(p, outdir, iters):
     os.makedirs(outdir, exist_ok=True)
     path = f"{outdir}/scan_N{p['N']}.csv"
     with open(path, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print(f"wrote {path}")

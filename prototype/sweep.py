@@ -83,7 +83,7 @@ def write_csv(name, rows):
     os.makedirs(OUTDIR, exist_ok=True)
     path = f"{OUTDIR}/{name}.csv"
     with open(path, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print(f"wrote {path} ({len(rows)} rows)", flush=True)
@@ -176,8 +176,48 @@ def sweep_convergence():
     write_csv("convergence", rows)
 
 
+def _band_rows(p, solved, **labels):
+    """Exact convex realization, then the ceiling-only loop started from it
+    (tolerance at infinity), the best combination found in the tolerance sweep."""
+    g, opt_db, status, secs = solved
+    x0 = nw.lfm(p)
+    base = dict(labels, K=p["K"], convex_status=status, convex_opt_db=round(opt_db, 1),
+                solve_s=round(secs, 1))
+    if status != "optimal":
+        return [dict(base, design="infeasible")]
+    x_exact, x_ceil = convex_designs(p, g, x0, np.inf)
+    return [evaluate(x_exact, p, x0, design="convex", **base),
+            evaluate(x_ceil, p, x0, design="convex_then_ceiling", **base)]
+
+
+def sweep_floor():
+    """Passband floor in the convex step: does using the whole band cost sidelobes?"""
+    floors = (None, -15, -10, -6, -3)
+    sets = [params(N=512, K=K, passband_floor_db=fl) for K in (4, 8) for fl in floors]
+    rows = []
+    for p, solved in zip(sets, solve_all(sets)):
+        rows += _band_rows(p, solved, floor_db="none" if p["passband_floor_db"] is None
+                           else p["passband_floor_db"])
+    write_csv("floor", rows)
+
+
+def sweep_mainlobe():
+    """Main-lobe mask, with and without a floor, for a center and an offset notch:
+    what does a center notch really cost once the solver can see the shoulder?"""
+    sets = [params(N=512, K=4, notch_center=c, mainlobe_mask=mask, passband_floor_db=fl)
+            for c in (0.0, 30e6) for mask in (False, True) for fl in (None, -10)]
+    rows = []
+    for p, solved in zip(sets, solve_all(sets)):
+        rows += _band_rows(p, solved, notch_center_mhz=p["notch_center"] / 1e6,
+                           mainlobe_mask=p["mainlobe_mask"],
+                           floor_db="none" if p["passband_floor_db"] is None
+                           else p["passband_floor_db"])
+    write_csv("mainlobe", rows)
+
+
 SWEEPS = dict(tolerance=sweep_tolerance, notch=sweep_notch, length=sweep_length,
-              ceiling=sweep_ceiling, convergence=sweep_convergence)
+              ceiling=sweep_ceiling, convergence=sweep_convergence,
+              floor=sweep_floor, mainlobe=sweep_mainlobe)
 
 if __name__ == "__main__":
     chosen = sys.argv[1:] or list(SWEEPS)

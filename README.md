@@ -348,19 +348,95 @@ What it shows:
   sequences "with similarly good properties." In our setting random starts were a
   little worse than a chirp start, in line with our starting-waveform finding.
 
+### Using the whole band: a passband floor
+
+The convex step now takes an optional `passband_floor_db`: every allowed bin must
+carry at least that much power relative to a flat spectrum, so the design cannot buy
+sidelobes by dropping part of the band. Sweep in
+[results/sweeps/floor.csv](results/sweeps/floor.csv) (N = 512).
+
+- **In the convex step, the floor is cheap.** Occupancy of the exact convex design
+  rises from 0.73 to 0.86 at −10 dB and to about 1.0 at −6 dB, while the optimum peak
+  sidelobe moves only from −28.1 to −26.8 and −24.9 dB (K = 4).
+- **The realization step undoes it unless the floor is kept there too.** The
+  ceiling-only loop has no passband lower bound, so occupancy sags back to about 0.69.
+  Keeping a floor in the realization mask restores full use of the band:
+
+| N = 512, K = 4, notch at +30 MHz, floor −6 dB | Notch mean / worst (dB) | Peak sidelobe (dB) | Occupancy |
+| --- | --- | --- | --- |
+| No floor anywhere (earlier best) | −38.7 / −34.7 | −20.3 | 0.69 |
+| Floor in convex step only | −28.8 / −24.5 | −19.0 | 0.89 |
+| Floor in convex step and in realization | −27.0 / −21.5 | −18.4 | 1.00 |
+
+  Using the whole band costs about 10 dB of notch here, while sidelobes barely move.
+  Since the notch deepens about 6 dB per doubling of pulse length, N = 1024 should
+  recover part of that (an estimate from the length sweep, not yet run).
+- **Too high a floor backfires:** at −3 dB the realized peak sidelobe collapses to
+  about −7 dB.
+
+### What a center notch costs
+
+The convex step now also takes an optional `mainlobe_mask`: lags inside the main-lobe
+zone (1 to K − 1) must stay below a reference main lobe plus the sidelobe level. The
+reference is a Hann-tapered band whose first null falls at lag K, so the main lobe may
+be as wide as K allows but cannot grow a shoulder. This closes the blind spot that let
+a center notch hide a −5 dB shoulder at lag 3. Sweep in
+[results/sweeps/mainlobe.csv](results/sweeps/mainlobe.csv).
+
+With the mask and a −10 dB floor, at N = 512 and K = 4:
+
+| | Convex optimum peak sidelobe (dB) | Realized exact convex design (dB) |
+| --- | --- | --- |
+| Notch at +30 MHz | −24.1 | −23.0 |
+| Notch at band center | −16.5 | −10.3 |
+| Cost of the center position | about 8 dB | about 13 dB |
+
+About 8 dB is the price of the spectrum shape itself, the frequency-domain twin of
+central blockage in a dish. The extra 5 dB or so is lost in the constant-envelope
+realization and may be recoverable. As with the center channel of a polyphase
+channelizer, a zero-IF radio such as the ADRV9009 has its own reasons to avoid band
+center (local oscillator leakage), so this is a known, documented limitation rather
+than a surprise.
+
+### Baseline: SHAPE
+
+`prototype/shape_baseline.py` is an independent Python port of SHAPE from the
+step-by-step algorithm box in Rowe, Stoica and Li (2014), checked against the paper.
+We did not use the authors' MATLAB code, so this is a separate implementation for
+comparison. Two checks pass: an unconstrained iteration returns its input (to
+6 × 10⁻¹⁶), and the envelope stays exactly constant. The bounds use the same mask
+settings as our designs. N = 512, 2000 iterations; full table in
+[results/sweeps/shape_N512.csv](results/sweeps/shape_N512.csv).
+
+| Design and start | Notch mean / worst (dB) | Peak sidelobe (dB) | Occupancy | 3 dB width (m) |
+| --- | --- | --- | --- | --- |
+| `ap_ceiling` (ours), chirp start | −34.8 / −29.7 | −11.4 | 0.97 | 1.0 |
+| SHAPE, free passband, chirp start | −38.5 / −33.8 | −11.5 | 0.97 | 1.0 |
+| SHAPE, free passband, gapped chirp start (the paper's example) | −36.3 / −31.6 | −9.8 | 0.98 | 1.0 |
+| SHAPE, free passband, convex start | −40.1 / −36.4 | −20.3 | 0.70 | 2.0 |
+| **SHAPE, flat passband ±6 dB, convex start** | **−30.2 / −24.1** | **−20.7** | **0.995** | 2.0 |
+
+- **With the same mask and start, SHAPE's notch is about 4 dB deeper than ours.** The
+  difference is how scale is handled: SHAPE fits a scale factor by least squares
+  against fixed bounds, while our loop re-normalizes to the passband level each pass.
+  Our loop should adopt SHAPE's approach.
+- **Best balanced result so far:** SHAPE with a flat ±6 dB passband, started from the
+  convex design, reaches the −30 dB mean notch with −20.7 dB peak sidelobes while
+  using essentially the whole band (occupancy 0.995), at 2 m resolution.
+- SHAPE also depends on its starting waveform, as the paper itself says.
+
 ### Next questions
 
-1. **Make the convex problem use the band:** add a lower bound on passband power.
-   Findings 1 and 3 make this the top priority.
-2. **Better starting points:** since the start sets the sidelobes, try starts built
-   for low sidelobes at full bandwidth, such as a nonlinear FM chirp, the convex
-   result after question 1, or the best of several random starts.
-3. **Center and split-band notches:** test the two-band hypothesis in finding 7.
-4. **Realizability:** add a smoothness or integrated-sidelobe term to the convex
-   problem, to close the gap between its optimum and what a constant envelope gets.
-5. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
-6. **More baselines:** SHAPE (the authors' MATLAB code exists), a passband-only
-   variant of SCAN, and the alternating-minimization method of Huang, Chen and Su.
+1. **Adopt SHAPE's scaling in our loop** (fixed bounds plus a least-squares scale
+   factor) and check that it matches SHAPE.
+2. **A sidelobe-aware realization step.** Both the floor and the main-lobe mask show
+   the same thing: the realization keeps whatever the mask enforces and lets the rest
+   drift. Sidelobes need to be enforced there, not only in the convex step.
+3. **Longer pulses for full-band designs:** rerun the floor designs at N = 1024 to see
+   how much notch depth comes back.
+4. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
+5. **More baselines:** a passband-only variant of SCAN, and the alternating-minimization
+   method of Huang, Chen and Su.
 
 ## Running it
 
@@ -375,12 +451,16 @@ Characterization sweeps (about 8 minutes on two cores) and their summary plot:
 python prototype/sweep.py && python prototype/plot_sweeps.py   # from the repository root
 ```
 
-SCAN baseline (about a minute) and its built-in checks:
+SCAN and SHAPE baselines (about a minute each) and their built-in checks:
 
 ```bash
 python prototype/scan_baseline.py --check
 python prototype/scan_baseline.py --N 512
+python prototype/shape_baseline.py --check
+python prototype/shape_baseline.py --N 512
 ```
+
+Floor and main-lobe sweeps (about 8 minutes): `python prototype/sweep.py floor mainlobe`
 
 Other options: `--tol-db` (passband tolerance for `convex_tol`, default 6),
 `--notch-cap-db` (notch ceiling, default −45) and `--iters` (projection passes,
