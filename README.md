@@ -68,8 +68,10 @@ Almost every building block here is already in the literature. We are grateful t
 the authors below and credit them here. This list comes from a first search on
 November 30, 2026, not a full review; corrections and additions are very welcome.
 Four papers have been checked against the paper itself (marked ✓). Entries marked
-† are from general knowledge and have not been checked at all; the rest were
-checked against abstracts or index records only.
+‡ were read from the authors' publicly posted PDFs through a summarizing tool, so
+their details still need a direct check. Entries marked † are from general knowledge
+and have not been checked at all; the rest were checked against abstracts or index
+records only.
 
 ### How Eigenmannia relates to it
 
@@ -79,6 +81,9 @@ checked against abstracts or index records only.
 | Spectral mask with upper and lower bounds (`ap_ceiling`, `convex_tol`) | SHAPE (Rowe, Stoica and Li, 2014) |
 | Notch plus low sidelobes plus constant envelope in one loop | SCAN (He, Stoica and Li, 2010), SARAP (2016), alternating minimization for optimal peak sidelobe (Huang, Chen and Su) |
 | Design a spectrum, then realize it with constant envelope | Phase retrieval for radar waveform optimization (Patton and Rigling, 2012); the method presented by Spencer Markowitz at the RCA Technical Symposium (2026) |
+| Convex step: minimum-sidelobe spectrum with notch ceilings | The optimal notched template of Owen, McCormick, Jones and Blunt (2023), posed as a p-norm problem (p = 2 for integrated, p → ∞ for peak sidelobes) |
+| Sidelobe-aware constant-envelope realization with stopbands (our next step) | Constrained peak-sidelobe optimization of FM waveforms with a stopband-energy constraint (Owen, Felton, Asuzu, Amendolare and Blunt, 2025); gradient-based PCFM optimization (Mohr et al., 2021) |
+| Notch cost and center notches | A "fundamental dynamic range limitation for notched power spectra" (Owen et al., 2023) |
 | Result depends on the starting waveform | Stagnation in phase retrieval (Gerchberg 1986; Fienup and Wackerman† 1986); "traps and tunnels" (local minima) in Gerchberg–Saxton, discussed by Patton and Rigling (2012) |
 | Spectral gaps raise range sidelobes | Sparse-frequency radar waveforms; reconstruction of radar signals with spectral gaps (Hayward, 2013) |
 | Mismatched receive filter (statement of work, Phase 1) | Joint transmit and receive design (Lindenfeld†, 2004); commercial notched-waveform software with mismatched filters |
@@ -156,6 +161,73 @@ already published, we want to know.
   *IET Radar, Sonar & Navigation*, doi:10.1049/iet-rsn.2009.0255.
 - M. J. Lindenfeld, "Sparse frequency transmit-and-receive waveform design," *IEEE
   Transactions on Aerospace and Electronic Systems*, vol. 40, no. 3, 2004. †
+
+### Spectrally shaped and notched FM waveforms (University of Kansas Radar Systems Lab)
+
+This group works on almost exactly our regime: constant-envelope, oversampled FM
+waveforms with spectral notches, demonstrated in loopback and open air.
+
+- J. W. Owen, P. M. McCormick, C. C. Jones and S. D. Blunt, "On the optimality of
+  spectrally notched radar waveform & filter designs," *IEEE Radar Conference*, San
+  Antonio, TX, May 2023. The abstract says the existence of a least-squares global
+  optimum indicates a fundamental dynamic range limitation for notched power
+  spectra, short of receive compensation or range resolution spoiling. As described
+  in the SWiFTE paper below, its optimal template is a convex problem: minimize
+  ‖e − Aᴴd‖ₚ subject to notch ceilings and d ≥ 0, with p = 2 for integrated and
+  p → ∞ for peak sidelobes. That is essentially our convex step.
+- J. W. Owen, C. C. Jones, P. M. McCormick, D. G. Felton, M. B. Heintzelman,
+  J. E. Quirk and S. D. Blunt, "Analysis of spectrally efficient random FM radar
+  waveforms" (SWiFTE), posted at ittc.ku.edu/~sdblunt/papers/IntRC24_SWIFTE.pdf. ‡
+  Compares PRO-FM, frequency template error (FTE), log-FTE, temporal template error
+  (TTE) and a spectrally weighted FTE, with contiguous and notched spectra and a
+  30 dB notch; discusses overfitting of deep notches and a resolution-versus-
+  sidelobe tradespace.
+- J. Owen, D. Felton, P. Asuzu, V. Amendolare and S. Blunt, "Hybrid random FM
+  waveforms for enhanced range sidelobe performance," *IEEE International Radar
+  Conference*, Atlanta, GA, May 2025, posted at
+  ittc.ku.edu/~sdblunt/papers/IEEE_IntRadar25_Hybrid.pdf. ‡ Minimizes a p-norm of the
+  autocorrelation sidelobes (p = 8 approximating peak sidelobe) directly over the
+  phase of a constant-modulus waveform, subject to a stopband-energy constraint, with
+  an augmented Lagrangian and L-BFGS, starting from a nonlinear FM chirp plus a small
+  random phase perturbation. The stopbands are the outer halves of the digital
+  frequency band, the same 2× oversampled setting we use.
+- C. A. Mohr, P. M. McCormick, C. A. Topliff, S. D. Blunt and J. M. Baden,
+  "Gradient-based optimization of PCFM radar waveforms," *IEEE Transactions on
+  Aerospace and Electronic Systems*, vol. 57, no. 2, pp. 935–956, April 2021.
+- S. D. Blunt, M. Cook, J. Jakabosky et al., "Polyphase-coded FM (PCFM) radar
+  waveforms, part I: implementation," *IEEE Transactions on Aerospace and
+  Electronic Systems* (accepted version posted at ittc.ku.edu/~sdblunt/papers).
+- J. Jakabosky, S. D. Blunt and B. Himed, "Spectral-shape optimized FM noise radar
+  for pulse agility," *IEEE Radar Conference*, Philadelphia, PA, May 2016 (PRO-FM:
+  alternating projections between a spectral template and constant envelope).
+- J. Jakabosky, S. D. Blunt and A. Martone, "Incorporating hopped spectral gaps into
+  nonrecurrent nonlinear FMCW radar emissions," *IEEE CAMSAP*, 2015, pp. 281–284,
+  doi:10.1109/CAMSAP.2015.7383791.
+- B. Ravenscroft, J. W. Owen, J. Jakabosky, S. D. Blunt, A. F. Martone and
+  K. D. Sherbondy, "Experimental demonstration and analysis of cognitive spectrum
+  sensing and notching for radar," *IET Radar, Sonar & Navigation*, vol. 12,
+  pp. 1466–1475. Also: J. Owen et al., "Real-time experimental demonstration and
+  evaluation of open-air sense-and-notch radar," *IEEE Radar Conference*, 2022.
+  Closest prior hardware demonstrations of what Eigenmannia is building toward.
+- U.S. Patent 11,644,531, "Devoid clutter capture and filling (DeCCaF) to compensate
+  for intra-CPI spectral notch variation" (Owen, Ravenscroft, Blunt). Uses Tukey
+  tapers on notch edges.
+
+### Peak-sidelobe design with stopbands (sequence design)
+
+- M. Alaee, A. Aubry, A. De Maio, M. M. Naghsh and M. Modarres-Hashemi, "A
+  coordinate-descent framework to design low PSL/ISL sequences," arXiv:1612.05880.
+  A related coordinate-descent design of discrete-phase sequences with stopband and
+  peak-sidelobe constraints for cognitive radar comes from the same group
+  (University of Luxembourg repository).
+- J. Liang, H. C. So, J. Li and A. Farina, "Unimodular sequence design based on
+  alternating direction method of multipliers," *IEEE Transactions on Signal
+  Processing*, vol. 64, no. 20, pp. 5367–5381, October 2016,
+  doi:10.1109/TSP.2016.2597123.
+- "PCFM radar waveform design with spectral and correlation considerations"
+  (ResearchGate record). Reports performance bounds on range resolution and range
+  sidelobe level for waveforms with spectral notches. Authors and venue to be
+  confirmed.
 
 ### Constant-envelope FM and spectral gaps
 
@@ -431,7 +503,13 @@ settings as our designs. N = 512, 2000 iterations; full table in
    factor) and check that it matches SHAPE.
 2. **A sidelobe-aware realization step.** Both the floor and the main-lobe mask show
    the same thing: the realization keeps whatever the mask enforces and lets the rest
-   drift. Sidelobes need to be enforced there, not only in the convex step.
+   drift. A literature search (November 30) found that this is published for our
+   exact setting: Owen et al. (2025) minimize a p-norm of the sidelobes directly over
+   the phase, with a stopband-energy constraint, in a 2× oversampled band. Plan:
+   implement that approach as the realization step, start it from our convex and
+   SHAPE designs, and keep the FFT-only projection loop as the fast real-time option.
+   Our convex step matches the optimal notched template of Owen et al. (2023), which
+   should be credited and compared directly.
 3. **Longer pulses for full-band designs:** rerun the floor designs at N = 1024 to see
    how much notch depth comes back.
 4. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
