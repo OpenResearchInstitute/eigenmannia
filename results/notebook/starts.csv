@@ -1,0 +1,6 @@
+start,N,notch_mean_db,notch_worst_db,psl_db,passband_occupancy
+chirp,512,-34.8,-29.7,-11.4,0.97
+exact convex result,512,-38.7,-34.7,-20.3,0.693
+"random phases, seed 0",512,-27.2,-21.5,-13.4,0.862
+"random phases, seed 1",512,-29.7,-20.5,-13.2,0.89
+"random phases, seed 2",512,-26.9,-20.1,-10.5,0.885

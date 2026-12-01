@@ -37,6 +37,7 @@ Checks (run with --check):
 
 import argparse
 import csv
+import json
 import os
 
 import numpy as np
@@ -122,6 +123,9 @@ def sweep(p, outdir, iters):
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
+    with open(path.replace(".csv", ".provenance.json"), "w") as fh:
+        json.dump(nw.provenance(), fh, indent=2)
+        fh.write("\n")
     print(f"wrote {path}")
 
 

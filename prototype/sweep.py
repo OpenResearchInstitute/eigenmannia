@@ -22,6 +22,7 @@ Usage:
 """
 
 import csv
+import json
 import os
 import sys
 import time
@@ -86,6 +87,10 @@ def write_csv(name, rows):
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
+    # a small sidecar file records which code and package versions made the table
+    with open(f"{OUTDIR}/{name}.provenance.json", "w") as fh:
+        json.dump(nw.provenance(), fh, indent=2)
+        fh.write("\n")
     print(f"wrote {path} ({len(rows)} rows)", flush=True)
 
 

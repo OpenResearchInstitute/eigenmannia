@@ -44,6 +44,7 @@ stop on the envelope step so the transmitted waveform is exactly constant envelo
 
 import argparse
 import json
+import os
 import time
 
 import numpy as np
@@ -51,6 +52,33 @@ import cvxpy as cp
 
 
 # ---------------------------------------------------------------- parameters
+def provenance():
+    """Where a result came from: the git commit (with a flag for uncommitted changes),
+    the date, and the versions of the packages that produce the numbers."""
+    import datetime
+    import importlib.metadata
+    import platform
+    import subprocess
+
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True,
+                                  check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+
+    versions = {}
+    for pkg in ("numpy", "scipy", "cvxpy", "clarabel", "matplotlib"):
+        try:
+            versions[pkg] = importlib.metadata.version(pkg)
+        except importlib.metadata.PackageNotFoundError:
+            versions[pkg] = None
+    return dict(git_commit=git("rev-parse", "--short", "HEAD"),
+                uncommitted_changes=bool(git("status", "--porcelain")),
+                date_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                python=platform.python_version(), packages=versions)
+
+
 def default_params():
     return dict(
         B=150e6,          # swept bandwidth, Hz (from talk: ~1 m resolution)
@@ -293,6 +321,7 @@ def run(p, plot=True, outdir="results"):
     out["_convex_solver"] = dict(status=status, optimal_psl_db=round(20 * np.log10(s_opt), 1),
                                  solve_s=round(t_solve, 1), ap_s=round(t_ap, 2))
     out["_params"] = p
+    out["_provenance"] = provenance()
 
     if plot:
         make_plots(designs, g_cvx, p, M, outdir)
@@ -329,6 +358,7 @@ def make_plots(designs, g_cvx, p, M, outdir):
               xlim=(0, 60), title="Range response (autocorrelation)")
     ax[1].legend(fontsize=8)
     fig.tight_layout()
+    os.makedirs(outdir, exist_ok=True)
     fig.savefig(f"{outdir}/spectrum_and_range.png", dpi=130)
 
 

@@ -1,0 +1,13 @@
+notch_center_mhz,start,design,convex_opt_db,notch_mean_db,psl_db,psl_lag_samples
+0.0,chirp (crosses the notch mid-pulse),exact convex,-20.7,-13.9,-5.9,3
+0.0,chirp (crosses the notch mid-pulse),ceiling only,-20.7,-33.8,-10.3,3
+0.0,chirp rotated by N/2 (crossing at the pulse edges),exact convex,-20.7,-14.5,-5.4,3
+0.0,chirp rotated by N/2 (crossing at the pulse edges),ceiling only,-20.7,-36.2,-10.0,3
+0.0,jump over band,exact convex,-20.7,-13.7,-5.8,3
+0.0,jump over band,ceiling only,-20.7,-33.7,-6.5,3
+30.0,chirp (crosses the notch mid-pulse),exact convex,-28.1,-15.3,-24.4,204
+30.0,chirp (crosses the notch mid-pulse),ceiling only,-28.1,-34.8,-11.4,5
+30.0,chirp rotated by N/2 (crossing at the pulse edges),exact convex,-28.1,-16.4,-22.3,5
+30.0,chirp rotated by N/2 (crossing at the pulse edges),ceiling only,-28.1,-34.8,-11.5,11
+30.0,jump over band,exact convex,-28.1,-16.5,-24.6,49
+30.0,jump over band,ceiling only,-28.1,-33.5,-9.7,5
