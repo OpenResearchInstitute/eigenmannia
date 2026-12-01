@@ -55,6 +55,10 @@ and offer the results to the speaker and the community.
 - Done (November 30): replaced the exact-magnitude spectral step with a
   [lower, upper] mask. This resolved the notch shortfall (−35 to −38 dB mean at
   N = 512). See the README for results and the open trade-off against sidelobes.
+- First characterization sweeps done (November 30): tolerance against K, notch width
+  and position, pulse length, notch ceiling, and convergence. Key findings: the
+  starting waveform sets the sidelobes, and the convex designs leave 25 to 35
+  percent of the passband unused. See the README.
 - Add an integrated-sidelobe or smoothness term so the convex target is realizable.
   The first run produced spiky targets at band and notch edges.
 - Sweep time-bandwidth product, notch width and position, and main-lobe zone width

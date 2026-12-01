@@ -207,6 +207,9 @@ def metrics(x, p, M):
     hw3 = above[0] if len(above) else np.nan    # -3 dB half-width, samples
     res_m = 3e8 / 2 * (2 * hw3) / p["fs"] if np.isfinite(hw3) else np.nan
     env = np.abs(x)
+    # share of allowed passband bins within 10 dB of the passband mean: catches
+    # designs that buy low sidelobes by quietly giving up part of the band
+    occupancy = np.mean(P[allowed] >= 0.1 * ref)
     return dict(
         notch_mean_db=round(notch_depth, 1),
         notch_worst_db=round(notch_worst, 1),
@@ -215,6 +218,7 @@ def metrics(x, p, M):
         mainlobe_null_samples=int(k),
         approx_3db_width_m=round(res_m, 2),
         envelope_ripple=float(env.max() - env.min()),
+        passband_occupancy=round(float(occupancy), 3),
     )
 
 

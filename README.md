@@ -112,9 +112,8 @@ Full outputs: [results/](results/) (N = 256, K = 4), [results/N512/](results/N51
   `ap_ceiling` meets the −30 dB notch at N = 512 with 1 m resolution, but its
   lumpy passband leaves peak sidelobes near −11 dB, no better than a plain chirp.
   It also piles energy against the upper notch edge (about +7 dB).
-- **The passband tolerance is a clean trade-off knob.** Sweeping ±0 to ±∞ dB moves
-  the design smoothly from "low sidelobes, shallow notch" to "deep notch, chirp-like
-  sidelobes." Warm-starting from the exact convex result consistently helps.
+- **Passband tolerance: first impression corrected by the sweeps below.** It looked
+  like a clean trade-off knob from two K values; the full sweep shows it is not.
 - **The K = 8 result has a catch.** Both goals are met at once, but the convex
   optimizer achieved that by giving up the 45 to 75 MHz segment above the notch
   (about −20 dB) and tapering the rest, much like a window. Only about 90 MHz of the
@@ -124,21 +123,90 @@ Full outputs: [results/](results/) (N = 256, K = 4), [results/N512/](results/N51
 - **Real-time outlook unchanged.** The convex solve takes 10 to 70 s; each 2000-pass
   realization takes under 0.2 s in NumPy.
 
+### Characterization sweeps
+
+`prototype/sweep.py` writes one table per sweep to [results/sweeps/](results/sweeps/);
+`prototype/plot_sweeps.py` summarizes them in
+[characterization.png](results/sweeps/characterization.png). The tables are the full
+data. A new metric, **passband occupancy**, is the share of allowed passband bins
+within 10 dB of the passband mean, so a design that quietly gives up part of the
+band shows it in the numbers.
+
+![Characterization summary](results/sweeps/characterization.png)
+
+**1. The starting waveform matters more than the passband tolerance.** With the
+tolerance at ±∞, the convex design's mask is identical to the ceiling-only mask
+(checked in code); only the starting waveform differs. At N = 512, K = 4:
+
+| Start of the projection loop | Notch mean / worst (dB) | Peak sidelobe (dB) | Occupancy |
+| --- | --- | --- | --- |
+| Linear FM chirp | −34.8 / −29.7 | −11.4 | 0.97 |
+| Exact convex result | −38.7 / −34.7 | −20.3 | 0.69 |
+| Random phases (3 seeds) | −26.9 to −29.7 / about −21 | −10.5 to −13.4 | 0.86 to 0.89 |
+
+The loop keeps the sidelobe structure of wherever it starts: peak sidelobe barely
+moves over 5000 passes (convergence panels). In our pipeline, then, the convex step
+is really choosing a good starting point, and the loop digs the notch around it.
+This is our finding with our loop; the speaker's arrangement may differ.
+
+**2. Tolerance is not a clean knob.** The notch deepens as the tolerance loosens, but
+sidelobes are not monotonic, and at K = 2 some intermediate tolerances are worse than
+a plain chirp (−6.8 dB at ±10 dB). At every K the best convex result is at ±∞, with
+no passband constraint at all, which agrees with finding 1.
+
+**3. The convex designs never use the full band.** Occupancy is 0.63 to 0.76 for
+every K at the default notch, including K = 2 and including the exact convex
+target. The K = 8 catch is general: nothing in the convex problem rewards using
+bandwidth, because the main-lobe zone is excluded from the objective. Ceiling-only
+from a chirp keeps 0.97.
+
+**4. Notch depth improves about 6 dB per doubling of pulse length** (ceiling-only):
+−21, −29, −35, −41 and −45 dB mean at N = 128 to 2048, an observation rather than a
+derived law. At our parameters the speaker's −30 dB needs N of about 256 to 512
+(time-bandwidth product 128 to 256). Peak sidelobe stays between −7 and −12 dB at
+every N.
+
+**5. The notch ceiling saturates.** A deeper ceiling helps with diminishing returns
+and levels off near −50 dB. Nothing became unstable down to −80 dB. −45 dB stays the
+default.
+
+**6. Convergence is fast at first.** Ceiling-only from the chirp reaches −24.5 dB in
+10 passes, −31 dB in 200 and −34.5 dB in 1000. Warm-started from the convex result,
+it has −24 dB notch and −20 dB sidelobes after 10 passes. Rough estimate, not
+measured: if one pass (a 1024-point FFT and inverse FFT) takes about 10 µs in FPGA
+fabric, 200 passes take about 2 ms.
+
+**7. A notch at band center breaks the convex designs.** At 0 MHz the exact convex
+design's peak sidelobe is −5.9 dB with a 25 MHz notch and −5.1 dB with 40 MHz,
+worse than a plain chirp. Ceiling-only still gives −10.3 and −7.9 dB. Our
+hypothesis, not tested: a center notch splits the band into two halves, and two
+separated bands produce a strong periodic ripple in the autocorrelation. A notch
+near the band edge (+55 MHz) is the easy case for the convex step, with occupancy
+0.93 to 0.97.
+
 ### Next questions
 
-1. Keep the full band in use: add a lower bound on passband power (or on band
-   occupancy) to the convex problem, so it cannot buy sidelobes by dropping spectrum.
-2. Add a realizability term (smoothness or integrated sidelobe) to the convex
-   problem, to close the gap between its optimum and what a constant envelope achieves.
-3. Sweep tolerance, K, N and notch width to draw the trade-off curves for the
-   characterization report.
-4. Measure notch depth against pass count, with warm start, for the real-time budget.
+1. **Make the convex problem use the band:** add a lower bound on passband power.
+   Findings 1 and 3 make this the top priority.
+2. **Better starting points:** since the start sets the sidelobes, try starts built
+   for low sidelobes at full bandwidth, such as a nonlinear FM chirp, the convex
+   result after question 1, or the best of several random starts.
+3. **Center and split-band notches:** test the two-band hypothesis in finding 7.
+4. **Realizability:** add a smoothness or integrated-sidelobe term to the convex
+   problem, to close the gap between its optimum and what a constant envelope gets.
+5. **Real-time budget:** replace the estimate in finding 6 with a measured pass time.
 
 ## Running it
 
 ```bash
 pip install numpy scipy matplotlib cvxpy
 python prototype/notched_waveform.py --N 256 --K 4 --outdir results
+```
+
+Characterization sweeps (about 8 minutes on two cores) and their summary plot:
+
+```bash
+python prototype/sweep.py && python prototype/plot_sweeps.py   # from the repository root
 ```
 
 Other options: `--tol-db` (passband tolerance for `convex_tol`, default 6),
