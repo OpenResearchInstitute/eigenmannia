@@ -3,7 +3,7 @@
 **Organization:** Open Research Institute (ORI)
 **Project code name:** Eigenmannia
 **Started:** November 21, 2026
-**Last updated:** December 1, 2026
+**Last updated:** December 2, 2026
 **Status:** Draft
 
 ## 1. Background
@@ -103,10 +103,13 @@ Next:
 
 - **3a. Playback demonstration, no custom FPGA logic.** Compute waveforms in Python,
   load them into the transmit buffer of Analog Devices' reference design for the
-  ADRV9009 on the ZCU102, play them in cyclic mode, capture the receive side, and
-  compute the range response and measured notch depth in Python. Cabled loopback
-  through an attenuator, with the second transmit channel injecting a narrowband
-  interferer. (Reference design and software names to be confirmed before bring-up.)
+  ADRV9009 on the **ZC706**, play them in cyclic mode, capture through the
+  observation receiver, and compute the range response and measured notch depth in
+  Python. Cabled loopback through attenuators, with the second transmit channel
+  injecting a narrowband interferer. The station is a dedicated Remote Labs setup;
+  see [hardware-station.md](hardware-station.md). Using the ZC706, which ORI already
+  has working with this radio card, keeps Eigenmannia independent of the ZCU102
+  stations used for Haifuraiya.
 - **3b. Real-time generation in FPGA fabric.** Choose the architecture from Phase 1
   and 2 results: either a numerically controlled oscillator stepping through a
   frequency profile (if smooth parametric sweeps work), or the projection loop (fast
@@ -114,8 +117,13 @@ Next:
   zero-order reconstruction of waveforms (ZOROW) for real-time sense-and-notch.
 - Feed the notch mask from a spectrum sensor. An ORI channelizer (as in Haifuraiya)
   is a candidate.
-- Radio: ADRV9009, about 200 MHz of receive bandwidth (to be confirmed against the
-  data sheet), tunable to the 5.65 GHz amateur band.
+- Radio: ADRV9009 (datasheet: 200 MHz maximum receiver bandwidth, 450 MHz maximum
+  transmit synthesis and observation bandwidth, 75 MHz to 6 GHz). On the ZC706 the
+  default build's link rate likely limits the main receivers to about 100 MHz, so
+  the observation receiver is the radar receiver for loopback; a faster custom build
+  is possible later if needed.
+- FPGA for 3b: the ZC706's Zynq-7045 is smaller than the ZCU102's part. Size the
+  real-time design against it before committing to an architecture.
 
 ### Phase 4: Demonstration
 
@@ -145,11 +153,13 @@ Next:
 
 - When to contact the speaker, and the University of Kansas group: now, after
   Phase 1, or after a hardware demonstration?
-- ZCU102 availability: the board is shared with other ORI work.
+- Remote Labs station setup (Paul): parts, wiring and acceptance test in
+  [hardware-station.md](hardware-station.md).
 - Volunteers needed for DSP and Python (Phases 1 and 2), VHDL (Phase 3b), RF test
   (Phases 3a and 4).
 - Decided: code name Eigenmannia; license CERN-OHL-W version 2.0; radio ADRV9009
-  (the ADRV9002, at about 40 MHz, is too narrow); band 5.65 GHz.
+  (the ADRV9002, at about 40 MHz, is too narrow); band 5.65 GHz; carrier board ZC706
+  (December 2), in its own Remote Labs station.
 
 ## 7. Known risks (please help us add to these)
 

@@ -30,7 +30,7 @@ records only.
 | Mismatched receive filter (statement of work, Phase 1) | Joint transmit and receive design (Lindenfeld†, 2004); commercial notched-waveform software with mismatched filters |
 
 What we hope to add, now that the search has narrowed it: an **open-source**
-reference design on widely available hardware (ZCU102 and ADRV9009) with an
+reference design on widely available hardware (ZC706 and ADRV9009) with an
 over-the-air demonstration in an amateur band; open, reproducible implementations
 of SCAN, SHAPE and these methods side by side in the 2× oversampled setting; and a
 public characterization of how the starting waveform and the realization step

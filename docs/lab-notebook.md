@@ -140,6 +140,18 @@ chirp. Corrected the same day.
   range each, across the full width). Documented in [metrics.md](metrics.md); fix by
   interpolating the crossing.
 
+## 2026-12-02: hardware moves to the ZC706
+
+- Decision: use ORI's ZC706 with the ADRV9009 card, already working from earlier
+  trials, as a dedicated Remote Labs station, instead of sharing a ZCU102.
+- Documentation check: the ZC706 is a supported carrier. Its default build uses
+  5 Gbps links, which by our calculation gives about 245.76 million samples per
+  second for transmit and the observation receiver but only about 122.88 million for
+  the main receivers. The observation receiver is also the time-shared receiver that
+  works during transmit slots, so it is the right receiver for cabled loopback
+  either way. Both points are to be verified on the station. See
+  [hardware-station.md](hardware-station.md).
+
 ## 2026-12-01: ideas recorded for later
 
 - **Smooth parametric sweeps** (from a pen-plotter and input-shaping analogy):

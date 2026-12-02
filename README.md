@@ -3,8 +3,8 @@
 An open-source study and reference design for **radar waveforms that avoid a
 protected frequency band while keeping a constant envelope**, with the goal of
 running in real time on Open Research Institute (ORI) field-programmable gate array
-(FPGA) hardware: a ZCU102 board with an ADRV9009 transceiver, in the 5.65 GHz
-amateur band.
+(FPGA) hardware: a ZC706 board with an ADRV9009 transceiver, in the 5.65 GHz amateur
+band.
 
 The name comes from *Eigenmannia*, the glass knifefish. When a neighbor's electric
 signal comes close to its own frequency, it shifts away so that both fish can keep
@@ -55,6 +55,7 @@ Read in this order:
 | [Related work](docs/related-work.md) | Prior work we build on, with which papers were checked in full |
 | [Glossary](docs/glossary.md) | Every term and acronym |
 | [Statement of work](docs/statement-of-work.md) | Project phases and plan |
+| [Hardware station](docs/hardware-station.md) | The Remote Labs test station: parts, cabled loopback wiring, remote access, acceptance test |
 | [The talk, as we heard it](docs/the-talk.md) | Notes on the presentation that started the project |
 
 ## Running it
